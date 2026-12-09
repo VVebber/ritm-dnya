@@ -125,3 +125,16 @@ fieldset { margin: 16px 0; padding: 10px 0 0; border: 0; }
   .primary-grid,.news-grid { grid-template-columns: 1fr; }
   .panel { padding: 14px; }
 }
+
+.route-error { margin-top: 28px; }
+.route-error button { margin-top: 14px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skeleton-tile { min-height: 126px; }
+.skeleton-tile i { display: block; width: 38%; height: 12px; margin: 8px 0 15px; border-radius: 6px; background: #303a50; animation: pulse 1.5s ease-in-out infinite alternate; }
+.skeleton-tile i:nth-child(2) { width: 74%; height: 20px; }
+.skeleton-tile i:nth-child(3) { width: 57%; }
+.primary-grid .skeleton-tile { min-height: 245px; }
+@keyframes pulse { to { opacity: .48; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-tile i { animation: none; }
+}

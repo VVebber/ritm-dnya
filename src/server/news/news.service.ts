@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
-import type { Article, Topic } from "../../model";
+import { Injectable } from "@nestjs/common";
+import type { Article, News, Topic } from "../../shared/types/news";
 
 const feeds: { topic: Topic; url: string }[] = [
   { topic: "Технологии", url: "https://lenta.ru/rss/news/media/" },
@@ -11,7 +12,7 @@ const feeds: { topic: Topic; url: string }[] = [
 const parser = new XMLParser({ parseTagValue: false, maxNestedTags: 32 });
 
 async function read(feed: typeof feeds[number]): Promise<Article[]> {
-  const response = await fetch(feed.url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(6500) });
+  const response = await fetch(feed.url, { signal: AbortSignal.timeout(6500) });
   if (!response.ok) throw new Error("RSS unavailable");
   type Entry = { title?: string; link?: string; pubDate?: string };
   const parsed = parser.parse(await response.text()) as { rss?: { channel?: { item?: Entry | Entry[] } } };
@@ -28,9 +29,23 @@ async function read(feed: typeof feeds[number]): Promise<Article[]> {
   }).slice(0, 8);
 }
 
-export async function GET() {
-  const results = await Promise.allSettled(feeds.map(read));
-  const articles = results.flatMap(result => result.status === "fulfilled" ? result.value : []);
-  const unavailable = feeds.filter((_, index) => results[index].status === "rejected").map(feed => feed.topic);
-  return Response.json({ articles: [...new Map(articles.map(item => [item.url, item])).values()], unavailable });
+@Injectable()
+export class NewsService {
+  private cache?: { data: News; expiresAt: number };
+  private pending?: Promise<News>;
+
+  getNews(): Promise<News> {
+    if (this.cache && this.cache.expiresAt > Date.now()) return Promise.resolve(this.cache.data);
+    this.pending ??= this.refresh().finally(() => { this.pending = undefined; });
+    return this.pending;
+  }
+
+  private async refresh(): Promise<News> {
+    const results = await Promise.allSettled(feeds.map(read));
+    const articles = results.flatMap(result => result.status === "fulfilled" ? result.value : []);
+    const unavailable = feeds.filter((_, index) => results[index].status === "rejected").map(feed => feed.topic);
+    const data = { articles: [...new Map(articles.map(item => [item.url, item])).values()], unavailable };
+    this.cache = { data, expiresAt: Date.now() + (unavailable.length ? 30_000 : 300_000) };
+    return data;
+  }
 }
